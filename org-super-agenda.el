@@ -198,7 +198,10 @@ disabled.  This sets the INHERIT argument to `org-entry-get'."
 (defcustom org-super-agenda-header-separator "\n"
   "Separator inserted before group headers.
 If a string, a newline is added.  If a character, it is repeated
-to fill window width, and a newline is added."
+to fill window width, and a newline is added.
+
+When `org-super-agenda-hide-empty-groups' is enabled, this separator is
+automatically hidden for empty groups to provide a cleaner agenda view."
   :type '(choice character string))
 
 (defcustom org-super-agenda-header-prefix " "
@@ -208,7 +211,12 @@ to fill window width, and a newline is added."
 (defcustom org-super-agenda-final-group-separator ""
   "Separator inserted after final agenda group.
 If a character, it is repeated to fill window width, and a
-newline is added."
+newline is added.
+
+When `org-super-agenda-hide-empty-groups' is enabled, this separator is
+only shown when there are visible groups in the agenda. If all groups are
+empty, the separator is hidden to avoid showing an unnecessary separator
+at the bottom of the agenda view."
   :type '(choice character string))
 
 (defcustom org-super-agenda-date-format "%e %B %Y"
@@ -223,8 +231,14 @@ See `format-time-string'."
 
 (defcustom org-super-agenda-hide-empty-groups nil
   "Hide empty groups.
-Note that `org-super-agenda-mode' must be toggled for this option
-to take effect."
+When enabled, groups with no items are not displayed, and their associated
+separators are automatically hidden:
+- Header separators (`org-super-agenda-header-separator`) are hidden for empty groups
+- Final separator (`org-super-agenda-final-group-separator`) is hidden if all groups are empty
+
+This provides a cleaner agenda view without unnecessary blank sections or
+orphaned separator lines. Note that `org-super-agenda-mode' must be toggled
+for this option to take effect."
   :type 'boolean)
 
 (defcustom org-super-agenda-keep-order nil
@@ -322,6 +336,8 @@ of `org-super-agenda-header-map', which see."
            ;; testing, it only takes effect in Agenda buffers when `local-map' is set, so
            ;; we'll use both.
            'local-map org-super-agenda-header-map)
+         ;; Add org-super-agenda-separator property to separator part for hiding functionality.
+         (add-text-properties 0 (length separator) '(org-super-agenda-separator t) separator)
          ;; Don't apply faces and properties to the separator part of the string.
          (concat separator header)))))
 
@@ -367,7 +383,9 @@ With prefix argument ARG, turn on if positive, otherwise off."
       (funcall advice-function-after #'org-agenda-filter-apply
                #'org-super-agenda--hide-or-show-groups)
       (funcall hook-function 'org-agenda-finalize-hook
-               'org-super-agenda--hide-or-show-groups))
+               'org-super-agenda--hide-or-show-groups)
+      (funcall hook-function 'org-agenda-finalize-hook
+               'org-super-agenda--add-final-separator))
 
     ;; Add variable to list of variables (see issue #22).
     (if org-super-agenda-mode
@@ -1264,6 +1282,31 @@ actually the ORDER for the groups."
 
 ;;;; Filters
 
+(defun org-super-agenda--any-visible-groups-p ()
+  "Return non-nil if any groups are visible in the current buffer.
+This checks for headers that don't have the 'invisible property."
+  (save-excursion
+    (goto-char (point-min))
+    (catch 'found-visible
+      (while (not (eobp))
+        (let ((header (org-get-at-bol 'org-super-agenda-header)))
+          (when header
+            (unless (get-text-property 0 'invisible header)
+              (throw 'found-visible t))))
+        (forward-line))
+      nil)))
+
+(defun org-super-agenda--add-final-separator ()
+  "Add final separator if visible groups exist and hiding is enabled."
+  (when (and org-super-agenda-hide-empty-groups
+             (org-super-agenda--any-visible-groups-p))
+    (let ((separator (cl-etypecase org-super-agenda-final-group-separator
+                       (character (concat "\n" (make-string (window-width) org-super-agenda-final-group-separator)))
+                       (string org-super-agenda-final-group-separator))))
+      (save-excursion
+        (goto-char (point-max))
+        (insert separator)))))
+
 (defun org-super-agenda--filter-finalize-entries (string)
   "Filter STRING through `org-super-agenda--group-items'.
 STRING should be that returned by `org-agenda-finalize-entries'"
@@ -1271,16 +1314,14 @@ STRING should be that returned by `org-agenda-finalize-entries'"
        (split-string it "\n" 'omit-nulls)
        org-super-agenda--group-items
        (-remove #'s-blank-str? it)
-       (s-join "\n" it)
-       (concat it (cl-etypecase org-super-agenda-final-group-separator
-                    (character (concat "\n" (make-string (window-width) org-super-agenda-final-group-separator)))
-                    (string org-super-agenda-final-group-separator)))))
+       (s-join "\n" it)))
 
 (defun org-super-agenda--hide-or-show-groups (&rest _)
   "Hide/Show any empty/non-empty groups.
 Should be done after `org-agenda-finalize' or
 `org-agenda-filter-apply' is called."
   (cl-labels ((header-p () (org-get-at-bol 'org-super-agenda-header))
+              (separator-p () (org-get-at-bol 'org-super-agenda-separator))
               (grid-p () (not (cl-intersection
                                '(org-agenda-structural-header org-agenda-date-header org-super-agenda-header type)
                                (text-properties-at (pos-bol)))))
@@ -1289,6 +1330,13 @@ Should be done after `org-agenda-finalize' or
                 () (let ((hide-p t) header grid-end)
                      (while (not (or (bobp) header))
                        (cond ((header-p)
+                              (setq header (list (1- (or (previous-single-property-change
+                                                          (pos-eol) 'org-super-agenda-header)
+                                                         (1+ (point-min))))
+                                                 (or grid-end (pos-eol))
+                                                 hide-p)))
+                             ((separator-p)
+                              ;; Include separator lines in group boundaries
                               (setq header (list (1- (or (previous-single-property-change
                                                           (pos-eol) 'org-super-agenda-header)
                                                          (1+ (point-min))))
@@ -1313,7 +1361,26 @@ Should be done after `org-agenda-finalize' or
                                    (if hide-p
                                        (add-text-properties beg end props)
                                      (remove-text-properties beg end props))))
-                            (beginning-of-line 0)))))
+                            (beginning-of-line 0))
+                           ;; Check if there's a separator before the header and hide/show it
+                           (when hide-p
+                             (save-excursion
+                               (goto-char start)
+                               (forward-line -1)
+                               (when (and (> (point) (point-min))
+                                         (separator-p))
+                                 (let ((sep-beg (1- (pos-bol)))
+                                       (sep-end (pos-eol)))
+                                   (add-text-properties sep-beg sep-end props)))))
+                           (when (not hide-p)
+                             (save-excursion
+                               (goto-char start)
+                               (forward-line -1)
+                               (when (and (> (point) (point-min))
+                                         (separator-p))
+                                 (let ((sep-beg (1- (pos-bol)))
+                                       (sep-end (pos-eol)))
+                                   (remove-text-properties sep-beg sep-end props)))))))))
     (let ((inhibit-read-only t))
       (save-excursion
         (goto-char (point-max))

@@ -974,3 +974,257 @@ already loaded."
            :groups '((:name "time-grid" :time-grid t)
                      (:name "Todo" :todo "TODO")
                      (:name "catch-all" :anything t)))))
+
+;;;; Separator hiding tests
+
+(ert-deftest org-super-agenda-test--header-separator-hiding--empty-group ()
+  "Test that header separator is hidden when group is empty."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-header-separator ?\-))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Empty Group" :tag "nonexistent")
+                       (:name "Non-Empty Group" :tag "food"))
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--header-separator-hiding--non-empty-group ()
+  "Test that header separator is visible when group has items."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-header-separator ?\-))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Non-Empty Group" :tag "food")
+                       (:name "Empty Group" :tag "nonexistent"))
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--header-separator-hiding--string-separator-empty-group ()
+  "Test that string header separator is hidden when group is empty."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-header-separator "---\n"))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Empty Group" :tag "nonexistent")
+                       (:name "Non-Empty Group" :tag "food"))
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--header-separator-hiding--string-separator-non-empty-group ()
+  "Test that string header separator is visible when group has items."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-header-separator "---\n"))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Non-Empty Group" :tag "food")
+                       (:name "Empty Group" :tag "nonexistent"))
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--final-separator-hiding--all-groups-empty ()
+  "Test that final separator is hidden when all groups are empty."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-final-group-separator ?\-))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Empty Group 1" :tag "nonexistent1")
+                       (:name "Empty Group 2" :tag "nonexistent2"))
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--final-separator-hiding--some-groups-non-empty ()
+  "Test that final separator is visible when at least one group has items."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-final-group-separator ?\-))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Empty Group" :tag "nonexistent")
+                       (:name "Non-Empty Group" :tag "food"))
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--final-separator-hiding--character-separator-with-items ()
+  "Test character final separator with some non-empty groups."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-final-group-separator ?=))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Group 1" :tag "food")
+                       (:name "Group 2" :tag "personal")
+                       (:name "Empty Group" :tag "nonexistent"))
+             :skip-lines 3))))
+
+(ert-deftest org-super-agenda-test--final-separator-hiding--string-separator-with-items ()
+  "Test string final separator with some non-empty groups."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-final-group-separator "===\n"))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Group 1" :tag "food")
+                       (:name "Group 2" :tag "personal")
+                       (:name "Empty Group" :tag "nonexistent"))
+             :skip-lines 3))))
+
+(ert-deftest org-super-agenda-test--edge-cases--multiple-consecutive-empty-groups ()
+  "Test multiple consecutive empty groups."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-header-separator ?\-))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Non-Empty Group 1" :tag "food")
+                       (:name "Empty Group 1" :tag "nonexistent1")
+                       (:name "Empty Group 2" :tag "nonexistent2")
+                       (:name "Empty Group 3" :tag "nonexistent3")
+                       (:name "Non-Empty Group 2" :tag "personal"))
+             :skip-lines 4))))
+
+(ert-deftest org-super-agenda-test--edge-cases--mixed-empty-non-empty-groups ()
+  "Test mixed empty and non-empty groups."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-header-separator ?\-))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Group 1" :tag "food")          ; non-empty
+                       (:name "Empty 1" :tag "nonexistent")   ; empty
+                       (:name "Group 2" :tag "personal")      ; non-empty
+                       (:name "Empty 2" :tag "none")           ; empty
+                       (:name "Group 3" :tag "space"))        ; non-empty
+             :skip-lines 5))))
+
+(ert-deftest org-super-agenda-test--edge-cases--all-groups-empty-scenario ()
+  "Test all groups empty scenario."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-header-separator ?\-)
+        (org-super-agenda-final-group-separator ?=))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Empty Group 1" :tag "nonexistent")
+                       (:name "Empty Group 2" :tag "none")
+                       (:name "Empty Group 3" :tag "nothing"))
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--edge-cases--no-groups-configured ()
+  "Test no groups configured scenario."
+  (let ((org-super-agenda-hide-empty-groups t))
+    (should (org-super-agenda-test--run
+             :groups nil))))
+
+(ert-deftest org-super-agenda-test--backward-compatibility--hide-empty-groups-disabled ()
+  "Test backward compatibility with hide-empty-groups disabled (separators always show)."
+  (let ((org-super-agenda-hide-empty-groups nil)
+        (org-super-agenda-header-separator ?\-))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Empty Group" :tag "nonexistent")
+                       (:name "Non-Empty Group" :tag "food"))
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--backward-compatibility--hide-empty-groups-enabled ()
+  "Test backward compatibility with hide-empty-groups enabled (separators hide appropriately)."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-header-separator ?\-))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Empty Group" :tag "nonexistent")
+                       (:name "Non-Empty Group" :tag "food"))
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--integration--agenda-filters-applied ()
+  "Test separator hiding with agenda filters applied."
+  (let ((org-super-agenda-hide-empty-groups t))
+    (should (org-super-agenda-test--run
+             :let* ((org-agenda-custom-commands
+                     '(("f" "Filtered view"
+                        ((todo "" ((org-super-agenda-groups
+                                    '((:name "Filtered" :tag "space")
+                                      (:name "Empty" :tag "nonexistent"))))))))))
+             :body (org-agenda nil "f")
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--integration--agenda-filters-removed ()
+  "Test separator hiding after agenda filters are removed."
+  (let ((org-super-agenda-hide-empty-groups t))
+    (should (org-super-agenda-test--run
+             :let* ((org-agenda-custom-commands
+                     '(("f" "Filtered view"
+                        ((todo "" ((org-super-agenda-groups
+                                    '((:name "Filtered" :tag "space")
+                                      (:name "Empty" :tag "nonexistent"))))))))))
+             :body (progn
+                     (org-agenda nil "f")
+                     (org-agenda-remove-filter)))
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--integration--header-only-groups ()
+  "Test separator hiding with header-only groups that should be hidden."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-header-separator ?\-))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Time Grid" :time-grid t)        ; has items
+                       (:name "Empty Custom" :category "none") ; empty
+                       (:name "Habits" :habit t)               ; has items
+                       (:name "Empty Priority" :priority "Z") ; empty
+                       (:name "Important" :priority "A"))      ; has items
+             :skip-lines 4))))
+
+(ert-deftest org-super-agenda-test--integration--mixed-separator-types ()
+  "Test mixed character and string separator types."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-header-separator ?\-)
+        (org-super-agenda-final-group-separator "===\n"))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Group 1" :tag "food")      ; non-empty
+                       (:name "Empty Group" :tag "none")   ; empty
+                       (:name "Group 2" :tag "personal"))   ; non-empty
+             :skip-lines 3))))
+
+(ert-deftest org-super-agenda-test--integration--empty-time-grid-group ()
+  "Test separator hiding specifically for empty time-grid groups."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-header-separator ?\-))
+    ;; Test with date that has no time-grid items
+    (should (org-super-agenda-test--run
+             :date "2017-07-09 12:00"  ; Sunday, no scheduled items
+             :groups '((:name "Time Grid" :time-grid t)     ; empty
+                       (:name "Deadlines" :deadline today) ; might have items
+                       (:name "Empty Again" :tag "none"))   ; empty
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--integration--complex-multiple-empty-groups ()
+  "Test complex scenario with multiple empty groups between non-empty ones."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-header-separator ?\-))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Projects" :children t)          ; non-empty
+                       (:name "Empty Category" :category "foo") ; empty
+                       (:name "Habits" :habit t)               ; non-empty
+                       (:name "Empty Tag" :tag "bar")           ; empty
+                       (:name "Important" :priority "A")       ; non-empty
+                       (:name "Empty Todo" :todo "NONE")       ; empty
+                       (:name "Waiting" :todo "WAITING"))      ; non-empty
+             :skip-lines 5))))
+
+(ert-deftest org-super-agenda-test--visual-test--single-empty-group-between-non-empty ()
+  "Visual test: single empty group between non-empty groups."
+  (let ((org-super-agenda-hide-empty-groups t))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Today" :time-grid t)          ; has time-grid items
+                       (:name "Empty Group" :tag "none")      ; should be hidden
+                       (:name "Important" :priority "A"))     ; has items
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--visual-test--leading-empty-groups ()
+  "Visual test: leading empty groups before first non-empty group."
+  (let ((org-super-agenda-hide-empty-groups t))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Empty Group 1" :tag "none1")  ; should be hidden
+                       (:name "Empty Group 2" :tag "none2")  ; should be hidden
+                       (:name "First Real Group" :tag "food") ; first visible
+                       (:name "Another Group" :tag "personal")) ; visible
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--visual-test--trailing-empty-groups ()
+  "Visual test: trailing empty groups after last non-empty group."
+  (let ((org-super-agenda-hide-empty-groups t))
+    (should (org-super-agenda-test--run
+             :groups '((:name "First Group" :tag "food")      ; visible
+                       (:name "Second Group" :tag "personal") ; visible
+                       (:name "Empty Group 1" :tag "none1")  ; should be hidden
+                       (:name "Empty Group 2" :tag "none2")) ; should be hidden
+             :skip-lines 2))))
+
+(ert-deftest org-super-agenda-test--boundary-test--single-non-empty-group ()
+  "Boundary test: only one non-empty group, no empty groups."
+  (let ((org-super-agenda-hide-empty-groups t)
+        (org-super-agenda-header-separator ?\-))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Only Group" :tag "food"))    ; single group, no separators
+             :skip-lines 1))))
+
+(ert-deftest org-super-agenda-test--boundary-test--single-empty-group ()
+  "Boundary test: only one empty group (should be completely hidden)."
+  (let ((org-super-agenda-hide-empty-groups t))
+    (should (org-super-agenda-test--run
+             :groups '((:name "Empty Group" :tag "none"))    ; should be completely hidden
+             :skip-lines 0))))  ; skip 0 lines to check if anything is shown

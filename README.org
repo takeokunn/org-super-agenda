@@ -187,7 +187,42 @@ Every selector requires an argument, even if it's just ~t~, e.g. ~:anything~, ~:
 
 *** Normal selectors
 
-These selectors take one argument alone, or multiple arguments in a list. 
+These selectors take one argument alone, or multiple arguments in a list.
+
+** Separator behavior with empty groups
+
+When ~org-super-agenda-hide-empty-groups~ is enabled, separator behavior is enhanced to provide a cleaner agenda view:
+
++  ~org-super-agenda-header-separator~ :: This separator is hidden when the group it precedes is empty. This prevents empty groups from leaving orphaned separator lines in the agenda view.
+
++  ~org-super-agenda-final-group-separator~ :: This separator is only shown when there are visible groups in the agenda. If all groups are empty and nothing is displayed, the final separator is hidden.
+
+*** Examples of separator behavior
+
+With ~org-super-agenda-hide-empty-groups~ enabled:
+
+#+BEGIN_SRC elisp
+  (setq org-super-agenda-groups
+        '((:name "Important"
+                 :priority "A")
+          (:name "Shopping"
+                 :tag "shopping")
+          (:name "Personal"
+                 :tag "personal")))
+#+END_SRC
+
+**Before (separator hiding disabled):**
+- Header separators appear before all groups, even empty ones
+- Final separator appears at the bottom regardless of content
+- Empty groups show as blank sections with separators
+
+**After (separator hiding enabled):**
+- If "Shopping" group is empty, its header separator is hidden
+- If "Personal" group is empty, its header separator is hidden
+- If all groups are empty, no headers or final separator appear
+- Only non-empty groups show their separators
+
+**Developer note:** Separators are now marked with the ~org-super-agenda-separator~ text property, which allows them to be identified and manipulated by the hiding logic. This text property is automatically applied to separator lines when they are inserted. 
 
 +  =:category= :: Group items that match any of the given categories.  Argument may be a string or list of strings.
 +  =:children= :: Select any item that has child entries.  Argument may be ~t~ to match if it has any children, ~nil~ to match if it has no children, ~todo~ to match if it has children with any to-do keywords, or a string to match if it has children with certain to-do keywords.  You might use this to select items that are project top-level headings.  Be aware that this may be very slow in non-daily/weekly agenda views because of its recursive nature.
@@ -242,6 +277,11 @@ As explained in the usage instructions and shown in the example, items are colle
 
 *Additions*
 + Selector ~:ancestor-with-todo~, which groups items by their ancestor having a certain to-do keyword (up to a ~:limit~ number of hops, or with ~:nearestp~, the nearest one).  (Useful, for example, to group items by their parent or ancestor project.)
++ Enhanced separator behavior when `org-super-agenda-hide-empty-groups` is enabled:
+  - Header separators are automatically hidden for empty groups
+  - Final separator is hidden when all groups are empty
+  - Prevents orphaned separator lines and provides cleaner agenda views
+  - Adds new `org-super-agenda-separator` text property to separator lines (Fixes [[https://github.com/alphapapa/org-super-agenda/issues/254][#254]])
 + Option ~org-super-agenda-show-message~ allows disabling of the message shown when the mode is enabled.  (Thanks to [[https://github.com/hpfr][Liam Hupfer]].)
 
 *Changes*
@@ -250,6 +290,9 @@ As explained in the usage instructions and shown in the example, items are colle
 *Fixes*
 + Selector ~:time-grid~ incorrectly recognized some items.  ([[https://github.com/alphapapa/org-super-agenda/issues/264][#264]].  Thanks to [[https://github.com/floli][Florian Lindner]] for reporting, and to [[https://github.com/yantar92][Ihor Radchenko]] for suggesting.)
 + Selector ~:habit~ no longer causes ~org-element~-related warnings when used with Org 9.7+.  ([[https://github.com/alphapapa/org-super-agenda/issues/247][#247]].  Thanks to several users for reporting, investigating, and testing.)
+
+*Compatibility*
++ Separator hiding maintains backward compatibility: existing configurations continue to work unchanged when `org-super-agenda-hide-empty-groups` is disabled.
 
 ** 1.3
 
